@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stellar Drift Projection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Inter:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- Global Reset & Base Styles --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* Dark, high-contrast theme */
+        body {
+            background-color: #000000;
+            color: #E0E0E0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- Canvas Layer (Background) --- */
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            /* Subtle blue hue for deep space */
+            background-color: #02030A;
+        }
+
+        /* --- Main Content Container (HUD) --- */
+        .container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 90%;
+            padding: 2rem;
+            text-align: center;
+            /* Subtle fading entrance for a professional look */
+            animation: fadeIn 1.5s ease-out;
+        }
+
+        /* --- Title and Subtitle --- */
+        h1 {
+            font-family: 'Aldrich', sans-serif;
+            font-size: 4.5rem;
+            margin-bottom: 0.5rem;
+            
+            /* Professional blue/cyan gradient for high-tech feel */
+            background: linear-gradient(90deg, #4dffff 0%, #00bfff 50%, #1e90ff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            
+            /* Clean, focused shadow */
+            text-shadow: 0 0 8px rgba(0, 191, 255, 0.5);
+            letter-spacing: 4px;
+        }
+
+        .subtitle {
+            font-size: 1.4rem;
+            font-weight: 300;
+            margin-bottom: 2.5rem;
+            color: #8A9CA8; /* Muted gray for contrast */
+            letter-spacing: 1px;
+        }
+
+        /* --- Control Panel (Buttons) --- */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 3rem;
+            padding: 0.5rem;
+            background: rgba(10, 20, 30, 0.4); /* Dark, translucent background for grouping */
+            border-radius: 12px;
+            backdrop-filter: blur(5px);
+        }
+
+        button {
+            /* Clean, modern, high-contrast button */
+            background: #151A25; 
+            border: 1px solid #00BFFF;
+            color: #00BFFF;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            padding: 0.8rem 1.6rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+        }
+
+        button:hover {
+            background: #00BFFF;
+            color: #02030A;
+            box-shadow: 0 0 15px rgba(0, 191, 255, 0.7);
+            transform: translateY(-1px);
+        }
+
+        /* --- Navigation Panel --- */
+        .navigation {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            padding: 1rem;
+            background: rgba(10, 20, 30, 0.6);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 191, 255, 0.3);
+            max-width: 800px;
+        }
+
+        .nav-button {
+            background: rgba(21, 26, 37, 0.8);
+            border: 1px solid #00BFFF;
+            color: #00BFFF;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            min-width: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .nav-button:hover {
+            background: #00BFFF;
+            color: #02030A;
+            box-shadow: 0 0 20px rgba(0, 191, 255, 0.8);
+            transform: translateY(-3px);
+        }
+
+        .nav-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .nav-label {
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+
+        .nav-description {
+            font-size: 0.7rem;
+            font-weight: 300;
+            opacity: 0.8;
+        }
+
+        /* --- Status & Instructions Panels (HUD Elements) --- */
+        .hud-panel {
+            position: fixed;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-family: 'Aldrich', sans-serif;
+            border-left: 3px solid #00BFFF; /* Signature accent */
+            box-shadow: 0 0 10px rgba(0, 191, 255, 0.1);
+        }
+
+        .stats {
+            bottom: 20px;
+            left: 20px;
+        }
+
+        .instructions {
+            bottom: 20px;
+            right: 20px;
+            border-left: none; /* Remove left border for right-aligned element */
+            border-right: 3px solid #00BFFF; /* Add right border instead */
+        }
+
+        .stats span {
+            color: #4dffff;
+            font-weight: 700;
+        }
+
+        /* --- Animation --- */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 191, 255, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 191, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 191, 255, 0); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        /* --- Media Queries --- */
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5rem; letter-spacing: 2px; }
+            .subtitle { font-size: 1.1rem; }
+            .controls { gap: 0.5rem; margin-bottom: 2rem; }
+            button { padding: 0.5rem 1rem; font-size: 0.8rem; }
+            .navigation { gap: 0.5rem; }
+            .nav-button { min-width: 130px; padding: 0.8rem 1rem; }
+            .nav-icon { font-size: 1.2rem; }
+            .nav-label { font-size: 0.8rem; }
+            .nav-description { font-size: 0.65rem; }
+            .hud-panel { 
+                position: relative; 
+                margin: 10px; 
+                bottom: auto;
+                left: auto;
+                right: auto;
+                width: 90%;
+            }
+            body { height: auto; min-height: 100vh; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="starfield"></canvas>
+    
+    <div class="container">
+        <h1>STELLAR DRIFT PROJECTION</h1>
+        <p class="subtitle">Real-time simulation of warp field velocity and spatial orientation.</p>
+        
+        <div class="controls">
+            <button id="speedUp">ACCEL (+0.05)</button>
+            <button id="speedDown">DECEL (-0.05)</button>
+            <button id="toggleTrails">TRAILS: ON</button>
+            <button id="changeDensity">DENSITY: MED</button>
+        </div>
+        
+        <div class="navigation">
+            <button class="nav-button pulse" onclick="window.location.href='nebula.html'">
+                <div class="nav-icon">🌌</div>
+                <div class="nav-label">NEBULA</div>
+                <div class="nav-description">Cosmic Gas Clouds</div>
+            </button>
+            <button class="nav-button" onclick="window.location.href='spacetime.html'">
+                <div class="nav-icon">⏳</div>
+                <div class="nav-label">SPACE & TIME</div>
+                <div class="nav-description">Relativity Effects</div>
+            </button>
+            <button class="nav-button" onclick="window.location.href='asteroids.html'">
+                <div class="nav-icon">☄️</div>
+                <div class="nav-label">ASTEROIDS</div>
+                <div class="nav-description">Rocky Debris Field</div>
+            </button>
+            <button class="nav-button" onclick="window.location.href='explorer.html'">
+                <div class="nav-icon">🌠</div>
+                <div class="nav-label">MILKY WAY</div>
+                <div class="nav-description">Galaxy Explorer</div>
+            </button>
+        </div>
+    </div>
+    
+    <div class="hud-panel stats">
+        STATUS | Velocity: <span id="currentSpeed">0.05</span>x | Stars: <span id="starCount">0</span>
+    </div>
+    
+    <div class="hud-panel instructions">
+        INTERFACE | Drag-Pan | Scroll-Zoom
+    </div>
+
+    <script>
+        // --- Configuration Constants ---
+        const STAR_MAX_Z = 1000;
+        const STAR_MIN_Z = 1;
+        const STAR_INITIAL_COUNT = 2500;
+        const SPEED_INCREMENT = 0.05;
+        const SPEED_MAX = 1.0;
+        const SPEED_MIN = 0.01;
+        const ZOOM_INCREMENT = 0.0005;
+        const ZOOM_MAX = 5.0;
+        const ZOOM_MIN = 0.5;
+        const PAN_FACTOR = 0.8;
+
+        // --- DOM Elements & Context Setup ---
+        const canvas = document.getElementById('starfield');
+        const ctx = canvas.getContext('2d');
+        const speedDisplay = document.getElementById('currentSpeed');
+        const starCountDisplay = document.getElementById('starCount');
+        const toggleTrailsButton = document.getElementById('toggleTrails');
+        const changeDensityButton = document.getElementById('changeDensity');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        // --- State Variables ---
+        const stars = [];
+        let starCount = STAR_INITIAL_COUNT;
+        let speed = SPEED_INCREMENT;
+        let showTrails = true;
+        let isMouseDown = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        let offsetX = 0;
+        let offsetY = 0;
+        let zoom = 1;
+
+        // --- Utility Functions ---
+
+        /**
+         * Creates a single star object with random properties, including color.
+         * @returns {object} A new star object.
+         */
+        function createStar() {
+            // New: Introduce color variation for a nebula effect
+            const colors = [
+                '#FFFFFF', // White
+                '#ADD8E6', // Light Blue
+                '#FFA07A', // Light Salmon (Orange/Red tint)
+                '#90EE90', // Light Green (Less common, but adds life)
+                '#F0F8FF'  // Alice Blue (Very faint white)
+            ];
+
+            return {
+                // Initial coordinates spread over a wide plane
+                x: Math.random() * width * 2 - width,
+                y: Math.random() * height * 2 - height,
+                // Z-depth defines distance (STAR_MAX_Z is farthest)
+                z: Math.random() * STAR_MAX_Z,
+                // Size and speed variation adds realism
+                size: Math.random() * 1.5 + 0.5,
+                velocity: Math.random() * 0.5 + 0.5,
+                brightness: Math.random() * 0.5 + 0.5,
+                // New: Assign a random color
+                color: colors[Math.floor(Math.random() * colors.length)]
+            };
+        }
+
+        /**
+         * Resets a star to a new random far position.
+         * @param {object} star - The star object to reset.
+         */
+        function resetStar(star) {
+            star.x = Math.random() * width * 2 - width;
+            star.y = Math.random() * height * 2 - height;
+            star.z = STAR_MAX_Z;
+        }
+
+        /**
+         * Initializes or re-initializes the star field array.
+         */
+        function initStars() {
+            stars.length = 0;
+            for (let i = 0; i < starCount; i++) {
+                stars.push(createStar());
+            }
+            starCountDisplay.textContent = starCount.toLocaleString();
+        }
+
+        /**
+         * Updates the speed metric in the HUD.
+         */
+        function updateHud() {
+            speedDisplay.textContent = speed.toFixed(2);
+        }
+
+        // --- Core Drawing & Animation Logic (Enhanced for Beauty) ---
+
+        function drawStars() {
+            // 1. Clear Canvas (with an enhanced trail effect)
+            if (showTrails) {
+                // Subtle darkening effect for trails/motion blur
+                ctx.fillStyle = 'rgba(2, 3, 10, 0.2)'; 
+                ctx.fillRect(0, 0, width, height);
+            } else {
+                ctx.fillStyle = '#02030A';
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            // New: Apply a subtle overall canvas blur when moving fast
+            const blurAmount = Math.min(speed * 3, 10); // Max blur of 10
+            ctx.filter = `blur(${blurAmount}px)`;
+
+            // 2. Animate and Draw
+            stars.forEach(star => {
+                // Perspective: smaller number means closer 
+                const perspective = star.z / STAR_MAX_Z; 
+                
+                // Project 3D to 2D screen coordinates
+                const x = (star.x + offsetX) / perspective + width / 2;
+                const y = (star.y + offsetY) / perspective + height / 2;
+                
+                // Calculate size and opacity
+                const size = (star.size * (1 - perspective) * zoom) * 1.5;
+                const brightness = star.brightness * (1 - perspective);
+                
+                // Skip stars that are too small or outside the view
+                if (x < 0 || x > width || y < 0 || y > height || size < 0.5) {
+                    resetStar(star);
+                    return;
+                }
+                
+                // --- Enhanced Drawing (Glow and Color) ---
+                
+                // 1. Draw Star Glow/Halo (Radial Gradient)
+                if (size > 1.5) { 
+                    const gradient = ctx.createRadialGradient(x, y, 0, x, y, size * 1.5);
+                    gradient.addColorStop(0, star.color);
+                    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                    ctx.globalAlpha = brightness * 0.1; // Subtle halo
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(x - size * 1.5, y - size * 1.5, size * 3, size * 3);
+                    ctx.globalAlpha = 1; // Reset alpha
+                }
+                
+                // 2. Draw Star Dot (The bright core)
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                
+                ctx.fillStyle = star.color;
+                ctx.shadowColor = star.color;
+                
+                // Enhanced: Use shadow for a soft star "bloom" effect
+                ctx.shadowBlur = size * 2;
+                ctx.fill();
+                ctx.shadowBlur = 0; // Reset shadow
+
+                
+                // 3. Move Star towards the viewer (decrease Z)
+                star.z -= star.velocity * speed;
+                
+                // 4. Boundary Check & Reset
+                if (star.z <= STAR_MIN_Z) {
+                    resetStar(star);
+                }
+            });
+            
+            // New: Clear canvas filter after drawing all stars
+            ctx.filter = 'none'; 
+        }
+
+        function animate() {
+            drawStars();
+            requestAnimationFrame(animate);
+        }
+
+        // --- Event Handlers ---
+
+        // Resize Handler
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            initStars(); // Re-initialize for new screen dimensions
+        });
+
+        // Mouse Pan (Drag)
+        canvas.addEventListener('mousedown', (e) => {
+            isMouseDown = true;
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+            canvas.style.cursor = 'grabbing';
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDown = false;
+            canvas.style.cursor = 'grab';
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isMouseDown) {
+                // Apply a small damping factor for smoother panning
+                offsetX += (e.clientX - lastMouseX) * PAN_FACTOR; 
+                offsetY += (e.clientY - lastMouseY) * PAN_FACTOR;
+            }
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+        });
+        
+        // Mouse Wheel (Zoom)
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            zoom += e.deltaY * -ZOOM_INCREMENT;
+            zoom = Math.min(Math.max(ZOOM_MIN, zoom), ZOOM_MAX);
+        });
+
+        // Control Button Logic
+        document.getElementById('speedUp').addEventListener('click', () => {
+            speed = Math.min(speed + SPEED_INCREMENT, SPEED_MAX);
+            updateHud();
+        });
+
+        document.getElementById('speedDown').addEventListener('click', () => {
+            speed = Math.max(speed - SPEED_INCREMENT, SPEED_MIN);
+            updateHud();
+        });
+
+        toggleTrailsButton.addEventListener('click', () => {
+            showTrails = !showTrails;
+            toggleTrailsButton.textContent = showTrails ? 'TRAILS: ON' : 'TRAILS: OFF';
+        });
+
+        changeDensityButton.addEventListener('click', () => {
+            if (starCount === 2500) {
+                starCount = 6000;
+                changeDensityButton.textContent = 'DENSITY: HIGH';
+            } else if (starCount === 6000) {
+                starCount = 1000;
+                changeDensityButton.textContent = 'DENSITY: LOW';
+            } else {
+                starCount = 2500;
+                changeDensityButton.textContent = 'DENSITY: MED';
+            }
+            initStars();
+        });
+
+        // --- Initialization ---
+        initStars();
+        updateHud();
+        animate();
+    </script>
+</body>
+</html>

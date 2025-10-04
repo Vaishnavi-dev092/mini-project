@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Milky Way Explorer - Enhanced Stellar Drift Projection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Inter:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- General Styles --- */
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000000;
+            color: #E0E0E0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        /* --- Canvas for Three.js (The Galaxy) --- */
+        #galaxy-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; 
+        }
+
+        /* --- HUD Overlay --- */
+        .hud-overlay {
+            position: absolute;
+            z-index: 10; 
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; 
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 15px;
+        }
+
+        .header-panel {
+            font-family: 'Aldrich', sans-serif;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 15px;
+            border-bottom: 3px solid #00BFFF;
+            color: #00BFFF;
+            letter-spacing: 1px;
+            pointer-events: all; 
+            animation: slideInTop 1s ease-out;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-radius: 8px;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 0 30px rgba(0, 191, 255, 0.4);
+            border: 1px solid rgba(0, 191, 255, 0.3);
+        }
+        
+        .header-panel h2 {
+            font-size: 1.4rem;
+            margin: 0;
+            text-shadow: 0 0 15px rgba(0, 191, 255, 0.9);
+            background: linear-gradient(90deg, #00BFFF, #0080FF, #00FFFF);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        /* Facts Panel Style */
+        .facts-panel {
+            font-size: 0.8rem;
+            line-height: 1.4;
+            color: #E0E0E0;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(0, 191, 255, 0.5);
+            max-width: 300px;
+        }
+        .facts-panel strong {
+            color: #00BFFF;
+        }
+
+        .facts-panel ul {
+            padding-left: 12px;
+            margin: 6px 0;
+        }
+
+        .facts-panel li {
+            margin-bottom: 6px;
+        }
+
+        .controls-panel {
+            align-self: flex-end; 
+            font-family: 'Inter', sans-serif;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border-right: 3px solid #00BFFF;
+            pointer-events: all;
+            animation: slideInRight 1s ease-out;
+            border-radius: 8px;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 0 30px rgba(0, 191, 255, 0.4);
+            border: 1px solid rgba(0, 191, 255, 0.3);
+        }
+        
+        .controls-panel button {
+            background: rgba(26, 26, 46, 0.9);
+            border: 1px solid #00BFFF;
+            color: #00BFFF;
+            padding: 8px 12px;
+            margin: 4px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block; 
+            width: 150px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.9rem;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .controls-panel button:hover {
+            background: #00BFFF;
+            color: #000000;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 191, 255, 0.6);
+        }
+
+        .controls-panel button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .controls-panel button:hover::before {
+            left: 100%;
+        }
+        
+        .footer-info {
+            font-size: 0.8rem;
+            color: #A0A0A0; 
+            padding-left: 15px;
+            border-left: 3px solid #00BFFF;
+            animation: slideInBottom 1s ease-out;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 12px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 191, 255, 0.2);
+        }
+
+        /* --- New UI Elements --- */
+        .stats-panel {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 191, 255, 0.5);
+            font-size: 0.8rem;
+            animation: slideInRight 1s ease-out;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 0 20px rgba(0, 191, 255, 0.3);
+            border: 1px solid rgba(0, 191, 255, 0.3);
+        }
+        
+        .stats-panel div {
+            margin: 4px 0;
+        }
+        
+        .zoom-indicator {
+            position: absolute;
+            bottom: 70px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 191, 255, 0.5);
+            font-size: 0.8rem;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(0, 191, 255, 0.3);
+        }
+        
+        .notification {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: #00BFFF;
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: 1px solid #00BFFF;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 0 30px rgba(0, 191, 255, 0.6);
+            font-size: 0.9rem;
+            text-align: center;
+            z-index: 20;
+        }
+
+        /* Navigation Panel */
+        .navigation-panel {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            display: flex;
+            gap: 10px;
+            pointer-events: all;
+        }
+        
+        .nav-button {
+            background: rgba(26, 26, 46, 0.8);
+            border: 1px solid #00BFFF;
+            color: #00BFFF;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.8rem;
+        }
+        
+        .nav-button:hover {
+            background: #00BFFF;
+            color: #000000;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 191, 255, 0.4);
+        }
+
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 1s ease;
+        }
+        
+        .loading-text {
+            color: #00BFFF;
+            font-size: 1.5rem;
+            margin-top: 20px;
+            font-family: 'Aldrich', sans-serif;
+            text-shadow: 0 0 10px rgba(0, 191, 255, 0.7);
+        }
+        
+        .loading-bar {
+            width: 300px;
+            height: 4px;
+            background: rgba(0, 191, 255, 0.2);
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        
+        .loading-progress {
+            height: 100%;
+            background: #00BFFF;
+            width: 0%;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 10px #00BFFF;
+        }
+        
+        .pulsar {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: radial-gradient(#00BFFF, #0080FF);
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 20px #00BFFF;
+        }
+
+        /* Data Visualization Panel */
+        .data-panel {
+            position: absolute;
+            top: 50%;
+            left: 15px;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(0, 191, 255, 0.5);
+            font-size: 0.8rem;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 0 20px rgba(0, 191, 255, 0.3);
+            color: #00BFFF;
+            border: 1px solid rgba(0, 191, 255, 0.3);
+            width: 200px;
+        }
+        
+        .rotation-indicator {
+            height: 60px;
+            background: rgba(0, 20, 40, 0.5);
+            border-radius: 4px;
+            margin-top: 5px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .rotation-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #00BFFF;
+            box-shadow: 0 0 10px #00BFFF;
+            transform-origin: center;
+        }
+
+        /* Keyframes */
+        @keyframes slideInTop { 
+            from { transform: translateY(-100%); opacity: 0; } 
+            to { transform: translateY(0); opacity: 1; } 
+        }
+        
+        @keyframes slideInRight { 
+            from { transform: translateX(100%); opacity: 0; } 
+            to { transform: translateX(0); opacity: 1; } 
+        }
+        
+        @keyframes slideInBottom { 
+            from { transform: translateY(100%); opacity: 0; } 
+            to { transform: translateY(0); opacity: 1; } 
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(0.8); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+            100% { transform: scale(0.8); opacity: 1; }
+        }
+        
+        /* Mobile Responsiveness */
+        @media (max-width: 768px) {
+            .header-panel {
+                padding: 8px 10px;
+            }
+            
+            .header-panel h2 {
+                font-size: 1.2rem;
+            }
+            
+            .facts-panel {
+                font-size: 0.75rem;
+                max-width: 250px;
+            }
+            
+            .controls-panel {
+                padding: 8px;
+            }
+            
+            .controls-panel button {
+                width: 120px;
+                padding: 6px 10px;
+                font-size: 0.8rem;
+            }
+            
+            .stats-panel {
+                top: 10px;
+                right: 10px;
+                font-size: 0.7rem;
+                padding: 6px 8px;
+            }
+            
+            .footer-info {
+                font-size: 0.7rem;
+                padding: 6px 10px;
+            }
+            
+            .zoom-indicator {
+                bottom: 60px;
+                left: 10px;
+                font-size: 0.7rem;
+            }
+            
+            .navigation-panel {
+                flex-direction: column;
+                bottom: 80px;
+            }
+            
+            .data-panel {
+                position: relative;
+                top: auto;
+                left: auto;
+                transform: none;
+                margin: 10px;
+                width: 90%;
+            }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen">
+        <div class="pulsar"></div>
+        <div class="loading-text">QUANTUM GALACTIC PROJECTION</div>
+        <div class="loading-bar">
+            <div class="loading-progress" id="loadingProgress"></div>
+        </div>
+    </div>
+    
+    <div id="galaxy-container"></div>
+    
+    <div class="hud-overlay">
+        <div class="header-panel">
+            <h2>QUANTUM MILKY WAY EXPLORER</h2>
+            <div class="facts-panel">
+                <strong>GALACTIC DATA:</strong>
+                <ul>
+                    <li>The Milky Way is a <strong>Barred Spiral Galaxy</strong> containing 100-400 billion stars.</li>
+                    <li>At its core is <strong>Sagittarius A*</strong>, a supermassive black hole 4 million times the Sun's mass.</li>
+                    <li>The visible disk is ~100,000 light-years across, surrounded by an invisible <strong>Dark Matter Halo</strong>.</li>
+                    <li>It takes our Sun <strong>250 million years</strong> to orbit the galactic center.</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="stats-panel">
+            <div>Stars Rendered: <span id="starCount">0</span></div>
+            <div>Camera Distance: <span id="cameraDistance">0</span> LY</div>
+            <div>Rotation: <span id="rotationStatus">Enabled</span></div>
+            <div>FPS: <span id="fpsCounter">0</span></div>
+        </div>
+        
+        <div class="data-panel">
+            <div>Rotation Speed: <span id="rotationSpeed">0.0009</span></div>
+            <div class="rotation-indicator">
+                <div class="rotation-line" id="rotationLine"></div>
+            </div>
+            <div>Halo Stars: <span id="haloStatus">Active</span></div>
+        </div>
+        
+        <div class="controls-panel">
+            <button id="toggleRotation">Disable Spin</button>
+            <button id="cameraReset">Reset Camera</button>
+            <button id="toggleHalo">Toggle Halo Stars</button>
+            <button id="speedUp">Increase Speed</button>
+            <button id="speedDown">Decrease Speed</button>
+            <button id="toggleParticles">Toggle Particles</button>
+            <button onclick="window.location.href='index.html'">Return to Stellar</button>
+        </div>
+        
+        <div class="navigation-panel">
+            <button class="nav-button" onclick="window.location.href='nebula.html'">Nebula Explorer</button>
+            <button class="nav-button" onclick="window.location.href='spacetime.html'">Spacetime</button>
+            <button class="nav-button" onclick="window.location.href='asteroids.html'">Asteroid Field</button>
+        </div>
+        
+        <div class="zoom-indicator">
+            Zoom Level: <span id="zoomLevel">100%</span>
+        </div>
+        
+        <div class="footer-info">
+            Interaction: Drag/Swipe to Rotate | Scroll/Pinch to Zoom<br>
+            Quantum Simulation: 250,000 Stellar Bodies + Halo Stars
+        </div>
+    </div>
+    
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // --- ENHANCED THREE.JS MILKY WAY SIMULATION ---
+        
+        // 1. Setup Scene
+        let scene, camera, renderer;
+        let galaxy; 
+        let haloStars;
+        let backgroundStars;
+        let frameCount = 0;
+        let lastTime = performance.now();
+        let fps = 0;
+        
+        let isRotating = true;
+        let showHalo = true;
+        let showParticles = true;
+        let rotationSpeed = 0.0009;
+        
+        // PARAMETERS FOR MILKY WAY STRUCTURE
+        const GALAXY_PARTICLE_COUNT = 250000;
+        const GALAXY_RADIUS = 80;
+        const HALO_STAR_COUNT = 18000;
+        const HALO_RADIUS = 650;
+        
+        // PARAMETERS FOR SMALLER CENTRAL BALL
+        const BULGE_FRACTION = 0.05; 
+        const BULGE_SPHERE_SIZE = GALAXY_RADIUS * 0.02; 
+
+        // Loading simulation
+        function simulateLoading() {
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(progressInterval);
+                    setTimeout(() => {
+                        document.getElementById('loadingScreen').style.opacity = '0';
+                        setTimeout(() => {
+                            document.getElementById('loadingScreen').style.display = 'none';
+                            showNotification('Quantum Galactic Projection Ready');
+                        }, 1000);
+                    }, 500);
+                }
+                document.getElementById('loadingProgress').style.width = progress + '%';
+            }, 200);
+        }
+
+        function initThree() {
+            scene = new THREE.Scene();
+            
+            // Camera far clipping plane extended for deep zoom-out
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 3000); 
+            
+            // Position camera for a perfectly centered view
+            camera.position.z = 120; 
+            camera.position.y = 0;   // Center vertically
+            camera.rotation.x = 0;   // Look straight ahead
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x000000, 1);
+            document.getElementById('galaxy-container').appendChild(renderer.domElement);
+            
+            // Add subtle background stars
+            createBackgroundStars();
+            
+            setupInteraction();
+
+            createMilkyWayGalaxy(); 
+            createHaloStars();     
+            
+            // Initialize stats
+            document.getElementById('starCount').textContent = (GALAXY_PARTICLE_COUNT + HALO_STAR_COUNT).toLocaleString();
+            updateCameraDistance();
+            updateRotationIndicator();
+            
+            animate();
+        }
+        
+        // Create background stars for depth
+        function createBackgroundStars() {
+            const starCount = 8000; // Increased star count
+            const positions = [];
+            const colors = [];
+            const sizes = [];
+            
+            for (let i = 0; i < starCount; i++) {
+                // Create a sphere of stars around the galaxy
+                const radius = 800 + Math.random() * 1200;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                
+                const x = radius * Math.sin(phi) * Math.cos(theta);
+                const y = radius * Math.sin(phi) * Math.sin(theta);
+                const z = radius * Math.cos(phi);
+                
+                positions.push(x, y, z);
+                
+                // Random star colors with blue bias
+                const colorVariation = Math.random();
+                const color = new THREE.Color();
+                if (colorVariation < 0.7) {
+                    color.setRGB(0.8, 0.9, 1.0); // Blue-white
+                } else if (colorVariation < 0.9) {
+                    color.setRGB(1.0, 0.9, 0.8); // Yellow-white
+                } else {
+                    color.setRGB(1.0, 0.8, 0.8); // Red-white
+                }
+                
+                colors.push(color.r, color.g, color.b);
+                sizes.push(Math.random() * 1.5 + 0.5);
+            }
+            
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
+            
+            const material = new THREE.PointsMaterial({
+                size: 1.0,
+                vertexColors: true,
+                sizeAttenuation: true,
+                transparent: true,
+                opacity: 0.7
+            });
+            
+            backgroundStars = new THREE.Points(geometry, material);
+            scene.add(backgroundStars);
+        }
+        
+        // 2. Milky Way Galaxy Generation Logic
+        function createMilkyWayGalaxy() { 
+            const positions = [];
+            const colors = [];
+            const sizes = [];
+            
+            // Define Milky Way specific colors
+            const bulgeColor = new THREE.Color(0xFFFFCC); 
+            const armColor = new THREE.Color(0x77CCFF); 
+            const dustColor = new THREE.Color(0x1F1A0F); 
+            const nebulaeColor = new THREE.Color(0xFF88AA); 
+            const oldStarColor = new THREE.Color(0xFFE0B2); 
+            
+            const branches = 4;
+            const armTightness = 0.5; 
+            const maxDeviation = 3;
+            const barLength = GALAXY_RADIUS * 0.2; 
+
+            for (let i = 0; i < GALAXY_PARTICLE_COUNT; i++) {
+                const distance = Math.random() * GALAXY_RADIUS;
+
+                let x, y, z;
+                const color = new THREE.Color();
+                let size = Math.random() * 1.2 + 0.3;
+
+                if (distance < GALAXY_RADIUS * 0.15) { 
+                    // Bar logic for the elongated center
+                    if (Math.random() < 0.8) { 
+                        const barAngle = Math.random() * Math.PI * 2;
+                        const barDistance = Math.random() * barLength;
+                        x = barDistance * Math.cos(barAngle) + (Math.random() - 0.5) * 5;
+                        z = barDistance * Math.sin(barAngle) + (Math.random() - 0.5) * 5;
+                        y = (Math.random() - 0.5) * GALAXY_RADIUS * 0.1; 
+                    } else { 
+                        // Reduced Spherical Bulge ("The Small Ball")
+                        if (Math.random() < BULGE_FRACTION) { 
+                             const sphereR = Math.random() * BULGE_SPHERE_SIZE; 
+                             const sphereTheta = Math.random() * Math.PI * 2;
+                             const spherePhi = Math.acos(2 * Math.random() - 1);
+                             x = sphereR * Math.sin(spherePhi) * Math.cos(sphereTheta);
+                             y = sphereR * Math.sin(spherePhi) * Math.sin(sphereTheta);
+                             z = sphereR * Math.cos(spherePhi);
+                        } else {
+                            // Place extra particles in the main bar/disk area
+                            const barAngle = Math.random() * Math.PI * 2;
+                            const barDistance = Math.random() * barLength;
+                            x = barDistance * Math.cos(barAngle) + (Math.random() - 0.5) * 5;
+                            z = barDistance * Math.sin(barAngle) + (Math.random() - 0.5) * 5;
+                            y = (Math.random() - 0.5) * GALAXY_RADIUS * 0.1;
+                        }
+                    }
+                    color.copy(bulgeColor);
+                    if (Math.random() < 0.2) color.lerp(nebulaeColor, 0.2); 
+                    // Make central stars slightly larger
+                    size *= 1.2;
+                    
+                } else { // Spiral Arms
+                    const angle = i / GALAXY_PARTICLE_COUNT * 2 * Math.PI;
+                    const branchIndex = i % branches;
+                    const branchAngle = branchIndex / branches * 2 * Math.PI;
+                    const spiralArmAngle = distance * armTightness;
+                    const finalAngle = angle + branchAngle + spiralArmAngle;
+
+                    const deviationX = (Math.random() - 0.5) * maxDeviation;
+                    const deviationY = (Math.random() - 0.5) * maxDeviation * 0.1; 
+                    const deviationZ = (Math.random() - 0.5) * maxDeviation;
+                    
+                    x = Math.cos(finalAngle) * distance + deviationX;
+                    z = Math.sin(finalAngle) * distance + deviationZ;
+                    y = deviationY * (1 - distance / GALAXY_RADIUS); 
+
+                    color.copy(armColor).lerp(oldStarColor, Math.random() * 0.4);
+                    
+                    if (Math.random() < 0.04) { 
+                        color.lerp(nebulaeColor, Math.random() * 0.7);
+                        // Make nebulae stars larger
+                        size *= 1.5;
+                    }
+                    
+                    if (Math.random() < 0.10 && distance > GALAXY_RADIUS * 0.2) { 
+                        color.lerp(dustColor, 0.9); 
+                        // Make dust regions smaller
+                        size *= 0.7;
+                    }
+                }
+                
+                positions.push(x, y, z);
+                colors.push(color.r, color.g, color.b);
+                sizes.push(size);
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.5, 
+                vertexColors: true, 
+                blending: THREE.AdditiveBlending, 
+                transparent: true,
+                sizeAttenuation: true 
+            });
+
+            galaxy = new THREE.Points(geometry, material);
+            scene.add(galaxy);
+        }
+
+        // 3. Create Halo Stars
+        function createHaloStars() {
+            const positions = [];
+            const colors = [];
+            const sizes = [];
+            const haloStarColor = new THREE.Color(0xFFE0CC); 
+            
+            for (let i = 0; i < HALO_STAR_COUNT; i++) {
+                const r = HALO_RADIUS * (0.2 + Math.random() * 0.8); 
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1); 
+
+                const x = r * Math.sin(phi) * Math.cos(theta);
+                const y = r * Math.sin(phi) * Math.sin(theta);
+                const z = r * Math.cos(phi);
+                
+                positions.push(x, y, z);
+                colors.push(haloStarColor.r, haloStarColor.g, haloStarColor.b); 
+                sizes.push(Math.random() * 1.2 + 0.5);
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.8, 
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                transparent: true,
+                sizeAttenuation: true,
+                opacity: 0.7 
+            });
+
+            haloStars = new THREE.Points(geometry, material);
+            scene.add(haloStars);
+        }
+
+        // 4. Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            frameCount++;
+            const currentTime = performance.now();
+            if (currentTime - lastTime >= 1000) {
+                fps = Math.round((frameCount * 1000) / (currentTime - lastTime));
+                document.getElementById('fpsCounter').textContent = fps;
+                frameCount = 0;
+                lastTime = currentTime;
+            }
+
+            if (isRotating) {
+                if (galaxy) galaxy.rotation.y += rotationSpeed; 
+                if (galaxy) galaxy.rotation.x += rotationSpeed * 0.3; 
+                
+                if (haloStars && showHalo) haloStars.rotation.y += rotationSpeed * 0.08; 
+            }
+            
+            // Update rotation indicator
+            updateRotationIndicator();
+            
+            renderer.render(scene, camera);
+        }
+        
+        function updateRotationIndicator() {
+            const rotationLine = document.getElementById('rotationLine');
+            const speedPercent = (rotationSpeed / 0.005) * 100;
+            const angle = (rotationSpeed / 0.005) * 180;
+            rotationLine.style.transform = `rotate(${angle}deg)`;
+            rotationLine.style.boxShadow = `0 0 ${5 + speedPercent / 10}px #00BFFF`;
+            document.getElementById('rotationSpeed').textContent = rotationSpeed.toFixed(4);
+        }
+        
+        // 5. Interaction Handlers 
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        const rotationSensitivity = 0.008; 
+        const zoomSpeedFactor = 0.1;
+
+        function setupInteraction() {
+            const container = document.getElementById('galaxy-container');
+            
+            container.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMousePosition.x = e.clientX;
+                previousMousePosition.y = e.clientY;
+                container.style.cursor = 'grabbing';
+            });
+
+            container.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+                
+                if (galaxy) galaxy.rotation.y += deltaX * rotationSensitivity;
+                if (galaxy) galaxy.rotation.x += deltaY * rotationSensitivity;
+                
+                if (haloStars && showHalo) {
+                    haloStars.rotation.y += deltaX * rotationSensitivity * 0.5; 
+                    haloStars.rotation.x += deltaY * rotationSensitivity * 0.5;
+                }
+
+                previousMousePosition.x = e.clientX;
+                previousMousePosition.y = e.clientY;
+            });
+
+            window.addEventListener('mouseup', () => { 
+                isDragging = false;
+                container.style.cursor = 'grab';
+            });
+            
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camera.position.z += e.deltaY * zoomSpeedFactor; 
+                // Extended zoom range for "dot" effect
+                camera.position.z = Math.min(Math.max(10, camera.position.z), HALO_RADIUS * 4);
+                camera.updateProjectionMatrix(); 
+                updateCameraDistance();
+                updateZoomLevel();
+            });
+
+            window.addEventListener('resize', onWindowResize, false);
+        }
+        
+        function updateCameraDistance() {
+            const distance = Math.round(camera.position.z);
+            document.getElementById('cameraDistance').textContent = distance;
+        }
+        
+        function updateZoomLevel() {
+            const zoomPercent = Math.round((120 / camera.position.z) * 100);
+            document.getElementById('zoomLevel').textContent = zoomPercent + '%';
+        }
+        
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.style.opacity = '1';
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+            }, 3000);
+        }
+
+        // 6. Button Logic
+        document.getElementById('toggleRotation').addEventListener('click', () => {
+            isRotating = !isRotating;
+            document.getElementById('toggleRotation').textContent = isRotating ? 'Disable Spin' : 'Enable Spin';
+            document.getElementById('rotationStatus').textContent = isRotating ? 'Enabled' : 'Disabled';
+            showNotification(isRotating ? 'Galaxy rotation enabled' : 'Galaxy rotation disabled');
+        });
+
+        document.getElementById('cameraReset').addEventListener('click', () => {
+            if (galaxy) galaxy.rotation.set(0, 0, 0); 
+            if (haloStars) haloStars.rotation.set(0, 0, 0);
+            
+            // Camera Reset to the perfectly centered view
+            camera.position.set(0, 0, 120); 
+            camera.rotation.x = 0;          
+            camera.updateProjectionMatrix(); 
+            updateCameraDistance();
+            updateZoomLevel();
+            showNotification('Camera view reset');
+        });
+        
+        document.getElementById('toggleHalo').addEventListener('click', () => {
+            showHalo = !showHalo;
+            if (haloStars) {
+                haloStars.visible = showHalo;
+            }
+            document.getElementById('toggleHalo').textContent = showHalo ? 'Hide Halo Stars' : 'Show Halo Stars';
+            document.getElementById('haloStatus').textContent = showHalo ? 'Active' : 'Inactive';
+            showNotification(showHalo ? 'Halo stars visible' : 'Halo stars hidden');
+        });
+        
+        document.getElementById('speedUp').addEventListener('click', () => {
+            rotationSpeed = Math.min(rotationSpeed + 0.0002, 0.005);
+            showNotification('Rotation speed increased');
+        });
+        
+        document.getElementById('speedDown').addEventListener('click', () => {
+            rotationSpeed = Math.max(rotationSpeed - 0.0002, 0.0001);
+            showNotification('Rotation speed decreased');
+        });
+
+        document.getElementById('toggleParticles').addEventListener('click', () => {
+            showParticles = !showParticles;
+            if (galaxy) galaxy.visible = showParticles;
+            document.getElementById('toggleParticles').textContent = showParticles ? 'Hide Particles' : 'Show Particles';
+            showNotification(showParticles ? 'Galaxy particles visible' : 'Galaxy particles hidden');
+        });
+
+        // Initialize the simulation when the page loads
+        simulateLoading();
+        setTimeout(initThree, 1500);
+    </script>
+</body>
+</html>

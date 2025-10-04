@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAST Asteroid Field Explorer - Navigate the Rocks</title>
+    <link href="https://fonts.googleapis.com/css2?family=Aldrich&family=Inter:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- General Styles --- */
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000000;
+            color: #E0E0E0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        /* --- Canvas for Three.js --- */
+        #container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; 
+        }
+
+        /* --- HUD Overlay --- */
+        .hud-overlay {
+            position: absolute;
+            z-index: 10; 
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; 
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 15px;
+        }
+
+        .header-panel {
+            font-family: 'Aldrich', sans-serif;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 15px;
+            border-bottom: 3px solid #FFD700; /* Gold */
+            color: #FFD700;
+            letter-spacing: 1px;
+            pointer-events: all; 
+            animation: slideInTop 1s ease-out;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+        }
+        
+        .header-panel h2 {
+            font-size: 1.4rem;
+            margin: 0;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.7);
+        }
+
+        .controls-panel {
+            align-self: flex-end; 
+            font-family: 'Inter', sans-serif;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-right: 3px solid #FFD700; /* Gold */
+            pointer-events: all;
+            animation: slideInRight 1s ease-out;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+        }
+        
+        .controls-panel button {
+            background: #2E2E3A;
+            border: 1px solid #FFD700;
+            color: #FFD700;
+            padding: 8px 12px;
+            margin: 4px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block; 
+            width: 150px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+        
+        .controls-panel button:hover {
+            background: #FFD700;
+            color: #000000;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 215, 0, 0.4);
+        }
+        
+        .navigation-keys {
+            font-size: 0.9rem;
+            color: #FFD700;
+            margin-top: 10px;
+            padding-top: 5px;
+            border-top: 1px solid rgba(255, 215, 0, 0.5);
+        }
+        .navigation-keys kbd {
+            display: inline-block;
+            padding: 2px 5px;
+            margin: 0 2px;
+            border: 1px solid #FFD700;
+            border-radius: 3px;
+            background: rgba(255, 215, 0, 0.1);
+            color: #FFFFFF;
+        }
+
+        /* --- Stats and Indicators --- */
+        .stats-panel {
+            position: absolute;
+            top: 15px; 
+            right: 15px; 
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 215, 0, 0.5);
+            font-size: 0.8rem;
+            animation: slideInRight 1s ease-out;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+            color: #FFD700;
+        }
+        
+        .stats-panel div {
+            margin: 4px 0;
+        }
+        
+        .footer-info {
+            font-size: 0.8rem;
+            color: #A0A0A0; 
+            padding-left: 15px;
+            border-left: 3px solid #FFD700;
+            animation: slideInBottom 1s ease-out;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 12px;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+        }
+        
+        .notification {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: #FFD700;
+            padding: 12px 20px;
+            border-radius: 8px;
+            border: 1px solid #FFD700;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            font-size: 1rem;
+        }
+
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            color: #FFD700;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Aldrich', sans-serif;
+            font-size: 1.2rem;
+            z-index: 100;
+            transition: opacity 1s ease-out;
+        }
+        .pulsar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.8);
+            animation: pulse 1.5s infinite alternate;
+            margin-bottom: 20px;
+        }
+        @keyframes pulse { 0% { opacity: 0.5; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1.1); } }
+        
+        @keyframes slideInTop { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes slideInBottom { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script> 
+</head>
+<body>
+    <div class="loading-screen" id="loadingScreen">
+        <div class="pulsar" style="background: radial-gradient(#FFD700, #FFA500);"></div>
+        <div class="loading-text">GENERATING ASTEROID FIELD...</div>
+    </div>
+    
+    <div id="container"></div>
+    
+    <div class="hud-overlay">
+        <div class="header-panel">
+            <h2>FAST ASTEROID FIELD EXPLORER</h2>
+            <div class="navigation-keys">
+                <strong>FLIGHT CONTROLS:</strong>
+                <kbd>W</kbd> / <kbd>S</kbd> (Thrust) | <kbd>A</kbd> / <kbd>D</kbd> (Strafe) | Mouse Drag (Look)
+            </div>
+        </div>
+        
+        <div class="stats-panel">
+            <div>Asteroid Count: <span id="asteroidCount">0</span></div>
+            <div>Field Size: <span id="fieldSize">0</span></div>
+            <div>Speed: <span id="speed">0.0</span></div>
+        </div>
+        
+        <div class="controls-panel">
+            <button id="toggleControls">Toggle Flight/Orbit</button>
+            <button id="resetPosition">Reset Position</button>
+            <button id="increaseSpeed">Increase Max Speed</button>
+            <button onclick="window.location.href='index.html'">Go Back to Stellar</button>
+        </div>
+        
+        <div class="footer-info">
+            **Warning:** Collision detection is disabled. Fly at your own risk.
+        </div>
+    </div>
+    
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // --- THREE.JS ASTEROID FIELD SIMULATION ---
+        
+        let scene, camera, renderer, controls;
+        let clock = new THREE.Clock();
+        let asteroidGroup;
+        let backgroundStars;
+
+        const ASTEROID_COUNT = 500; 
+        const FIELD_SIZE = 4000; 
+        const STAR_COUNT = 15000;
+        
+        // Flight parameters (ADJUSTED FOR FASTER SPEED)
+        let moveSpeed = 0.0;
+        let maxMoveSpeed = 8.0; // **Increased Default Max Speed**
+        const acceleration = 0.5; // **Increased Acceleration**
+        const damping = 0.95;
+        const strafeSpeedBase = 5.0; // **Increased Strafing Speed**
+        
+        let keys = { w: false, s: false, a: false, d: false };
+        let isFlightMode = true;
+
+        // --- Core Setup ---
+        function initThree() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 10000); 
+            camera.position.z = 0; 
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x000000, 1);
+            document.getElementById('container').appendChild(renderer.domElement);
+            
+            // Lighting (Ambient for basic visibility, Directional for shadows/shading)
+            scene.add(new THREE.AmbientLight(0x404040));
+            const sunLight = new THREE.DirectionalLight(0xFFFFFF, 0.8);
+            sunLight.position.set(1000, 1000, 1000);
+            scene.add(sunLight);
+
+            createBackgroundStars();
+            createAsteroidField();
+            setupControls();
+            
+            updateUIStats();
+            animate();
+        }
+
+        // --- Visualization Components ---
+        function createBackgroundStars() {
+            const positions = [];
+            const colors = [];
+            const starColor = new THREE.Color(0xFFFFFF);
+
+            for (let i = 0; i < STAR_COUNT; i++) {
+                // Generate stars very far out
+                const r = Math.random() * 8000 + 2000; 
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                
+                const x = r * Math.sin(phi) * Math.cos(theta);
+                const y = r * Math.sin(phi) * Math.sin(theta);
+                const z = r * Math.cos(phi);
+                
+                positions.push(x, y, z);
+                colors.push(starColor.r, starColor.g, starColor.b);
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 2,
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                transparent: true,
+                opacity: 0.9,
+                sizeAttenuation: true
+            });
+            
+            backgroundStars = new THREE.Points(geometry, material);
+            scene.add(backgroundStars);
+        }
+        
+        // Function to create a unique, irregular asteroid shape
+        function createIrregularGeometry(baseRadius) {
+            const geometry = new THREE.IcosahedronGeometry(baseRadius, 1); 
+            
+            const positionAttribute = geometry.getAttribute('position');
+            const tempVertex = new THREE.Vector3();
+
+            for (let i = 0; i < positionAttribute.count; i++) {
+                tempVertex.fromBufferAttribute(positionAttribute, i);
+                
+                const noise = (Math.random() - 0.5) * baseRadius * 0.5; 
+                
+                tempVertex.normalize().multiplyScalar(baseRadius + noise);
+                
+                positionAttribute.setXYZ(i, tempVertex.x, tempVertex.y, tempVertex.z);
+            }
+
+            positionAttribute.needsUpdate = true;
+            geometry.computeVertexNormals();
+            return geometry;
+        }
+
+        function createAsteroidField() {
+            if (asteroidGroup) {
+                scene.remove(asteroidGroup);
+                asteroidGroup.children.forEach(child => {
+                    if (child.geometry && child.geometry.dispose) child.geometry.dispose();
+                    if (child.material && child.material.dispose) child.material.dispose();
+                });
+            }
+            asteroidGroup = new THREE.Group();
+
+            // Using a simple texture from Three.js examples
+            const texture = new THREE.TextureLoader().load('https://threejs.org/examples/textures/planets/moon_1024.jpg');
+            
+            const asteroidMaterial = new THREE.MeshStandardMaterial({
+                map: texture,
+                color: 0x888888,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+
+            for (let i = 0; i < ASTEROID_COUNT; i++) {
+                const baseRadius = Math.random() * 50 + 10;
+                
+                const geometry = createIrregularGeometry(baseRadius);
+
+                const asteroid = new THREE.Mesh(geometry, asteroidMaterial);
+                
+                // Position widely spread out (FIELD_SIZE)
+                asteroid.position.set(
+                    (Math.random() - 0.5) * FIELD_SIZE,
+                    (Math.random() - 0.5) * FIELD_SIZE,
+                    (Math.random() - 0.5) * FIELD_SIZE
+                );
+                
+                // Random scale variation
+                const scale = Math.random() * 1.5 + 0.5; 
+                asteroid.scale.set(scale, scale, scale);
+                
+                // Random rotation
+                asteroid.rotation.set(
+                    Math.random() * Math.PI * 2,
+                    Math.random() * Math.PI * 2,
+                    Math.random() * Math.PI * 2
+                );
+
+                // Store rotation velocity for animation
+                asteroid.userData.rotationVelocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.001,
+                    (Math.random() - 0.5) * 0.001,
+                    (Math.random() - 0.5) * 0.001
+                );
+
+                asteroidGroup.add(asteroid);
+            }
+
+            scene.add(asteroidGroup);
+        }
+
+        // --- Interaction and Controls ---
+        function setupControls() {
+            // OrbitControls for passive interaction (used when flight mode is off)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxDistance = 6000;
+            controls.enabled = false; // Start in Flight Mode
+
+            window.addEventListener('keydown', onKeyDown);
+            window.addEventListener('keyup', onKeyUp);
+            window.addEventListener('resize', onWindowResize, false);
+            document.getElementById('toggleControls').addEventListener('click', toggleControls);
+            document.getElementById('resetPosition').addEventListener('click', resetPosition);
+            document.getElementById('increaseSpeed').addEventListener('click', increaseMaxSpeed);
+        }
+        
+        function toggleControls() {
+            isFlightMode = !isFlightMode;
+            controls.enabled = !isFlightMode;
+            
+            if (isFlightMode) {
+                showNotification('Flight Mode Activated (W/A/S/D)');
+                controls.reset();
+                moveSpeed = 0;
+                keys = { w: false, s: false, a: false, d: false };
+                document.getElementById('toggleControls').textContent = 'Toggle Flight/Orbit';
+            } else {
+                showNotification('Orbit Mode Activated (Drag to rotate)');
+                document.getElementById('toggleControls').textContent = 'Toggle Flight/Orbit';
+            }
+        }
+        
+        function resetPosition() {
+            camera.position.set(0, 0, 0);
+            camera.rotation.set(0, 0, 0);
+            moveSpeed = 0;
+            updateUIStats();
+            showNotification('Position and speed reset.');
+        }
+
+        function increaseMaxSpeed() {
+            maxMoveSpeed += 5.0; // Large jump to feel the change
+            showNotification(`Max Speed increased to ${maxMoveSpeed.toFixed(1)}`);
+        }
+
+        function onKeyDown(event) {
+            switch (event.code) {
+                case 'KeyW': keys.w = true; break;
+                case 'KeyS': keys.s = true; break;
+                case 'KeyA': keys.a = true; break;
+                case 'KeyD': keys.d = true; break;
+            }
+        }
+
+        function onKeyUp(event) {
+            switch (event.code) {
+                case 'KeyW': keys.w = false; break;
+                case 'KeyS': keys.s = false; break;
+                case 'KeyA': keys.a = false; break;
+                case 'KeyD': keys.d = false; break;
+            }
+        }
+        
+        function updateFlight(delta) {
+            // Forward/Backward Movement (Thrust)
+            if (keys.w) {
+                // Thrust applied more aggressively
+                moveSpeed = Math.min(moveSpeed + acceleration * delta * 10, maxMoveSpeed);
+            } else if (keys.s) {
+                // Reverse thrust applied more aggressively
+                moveSpeed = Math.max(moveSpeed - acceleration * delta * 10, -maxMoveSpeed);
+            } else {
+                // Apply damping when no thrust is applied
+                moveSpeed *= Math.pow(damping, delta * 60); 
+                if (Math.abs(moveSpeed) < 0.01) moveSpeed = 0; 
+            }
+            
+            // Apply movement (forward direction is camera's negative Z)
+            camera.translateZ(-moveSpeed); 
+
+            // Strafing (A/D) - Speed is dependent on the strafe base and current forward speed for a better feel
+            const currentStrafeSpeed = strafeSpeedBase * delta * (1 + Math.abs(moveSpeed) / 10);
+            if (keys.a) {
+                camera.translateX(-currentStrafeSpeed);
+            }
+            if (keys.d) {
+                camera.translateX(currentStrafeSpeed);
+            }
+            
+            // Wrap the camera position to maintain the illusion of an infinite field
+            const halfSize = FIELD_SIZE / 2;
+            if (camera.position.x > halfSize) camera.position.x -= FIELD_SIZE;
+            if (camera.position.x < -halfSize) camera.position.x += FIELD_SIZE;
+            if (camera.position.y > halfSize) camera.position.y -= FIELD_SIZE;
+            if (camera.position.y < -halfSize) camera.position.y += FIELD_SIZE;
+            if (camera.position.z > halfSize) camera.position.z -= FIELD_SIZE;
+            if (camera.position.z < -halfSize) camera.position.z += FIELD_SIZE;
+
+        }
+
+        // --- Animation Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+
+            if (isFlightMode) {
+                updateFlight(delta);
+                if (backgroundStars) backgroundStars.rotation.y += 0.00005;
+            } else {
+                controls.update(); 
+            }
+            
+            // Rotate the asteroids regardless of flight mode
+            if (asteroidGroup) {
+                asteroidGroup.children.forEach(asteroid => {
+                    asteroid.rotation.x += asteroid.userData.rotationVelocity.x * delta * 60;
+                    asteroid.rotation.y += asteroid.userData.rotationVelocity.y * delta * 60;
+                    asteroid.rotation.z += asteroid.userData.rotationVelocity.z * delta * 60;
+                });
+            }
+
+            updateUIStats();
+            renderer.render(scene, camera);
+        }
+        
+        // --- Utility Functions ---
+        function updateUIStats() {
+            document.getElementById('asteroidCount').textContent = ASTEROID_COUNT.toLocaleString();
+            document.getElementById('fieldSize').textContent = FIELD_SIZE.toLocaleString();
+            document.getElementById('speed').textContent = Math.abs(moveSpeed).toFixed(2);
+        }
+        
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.style.opacity = '1';
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+            }, 3000);
+        }
+
+        // --- Initialization ---
+        function simulateLoading() {
+            const loadingScreen = document.getElementById('loadingScreen');
+            // Simulate the time taken to generate the field
+            setTimeout(() => {
+                loadingScreen.style.opacity = '0';
+                setTimeout(() => {
+                    loadingScreen.style.display = 'none';
+                    showNotification('Max Speed: ' + maxMoveSpeed.toFixed(1) + '. Engage Thrusters (W)!');
+                }, 1000);
+            }, 3000); // 3 seconds to build the field
+        }
+        
+        simulateLoading();
+        setTimeout(initThree, 500); 
+    </script>
+</body>
+</html>
